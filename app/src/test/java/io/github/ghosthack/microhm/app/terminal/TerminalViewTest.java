@@ -312,6 +312,21 @@ class TerminalViewTest {
         assertEquals(C + "?997;2n", takeWritten());
     }
 
+    @Test
+    void answersOscColourQueriesWithTheThemeDefaults() throws Exception {
+        feed(E + "]10;?" + E + "\\" + E + "]11;?\u0007");
+        assertEquals(E + "]10;rgb:e9e9/ebeb/ebeb" + E + "\\" + E + "]11;rgb:1010/1010/1010" + E + "\\",
+                takeWritten());
+        edtRun(() -> view.setTheme(null, true));
+        feed(E + "]10;?" + E + "\\" + E + "]11;?" + E + "\\");
+        assertEquals(E + "]10;rgb:0000/0000/0000" + E + "\\" + E + "]11;rgb:e9e9/ebeb/ebeb" + E + "\\",
+                takeWritten());
+        edtRun(() -> view.setPalette(AnsiPalettes.forSetting(AppSettings.TerminalPalette.XTERM)));
+        feed(E + "]10;?" + E + "\\" + E + "]11;?" + E + "\\");
+        assertEquals(E + "]10;rgb:0000/0000/0000" + E + "\\" + E + "]11;rgb:ffff/ffff/ffff" + E + "\\",
+                takeWritten());
+    }
+
     // --- keyboard -----------------------------------------------------------------------
 
     private void key(int keyCode, char keyChar, int modifiers) {

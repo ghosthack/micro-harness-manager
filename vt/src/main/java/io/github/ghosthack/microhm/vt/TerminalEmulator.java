@@ -51,8 +51,11 @@ import java.util.concurrent.locks.ReentrantLock;
  * <p>The colour-scheme query {@code CSI ? 996 n} is answered ({@code CSI ? 997 ; 1 n} dark,
  * {@code ; 2 n} light) in every scope, but only once {@link #setColorScheme} has been given a
  * scheme — only a client knows its theme, so the daemon never sets one. While the program has
- * DECSET 2031 on, a scheme change is also reported unsolicited. Nothing answers OSC colour
- * queries.
+ * DECSET 2031 on, a scheme change is also reported unsolicited. The foreground/background
+ * queries {@code OSC 10 ; ?} and {@code OSC 11 ; ?} work the same way once {@link #setOscColors}
+ * has been given the theme's colours (answered in xterm's {@code rgb:RRRR/GGGG/BBBB} form);
+ * without them a program that shades itself to the background (codex's logo) falls back to
+ * dim text. Nothing answers any other OSC query.
  */
 public final class TerminalEmulator {
 
@@ -64,7 +67,7 @@ public final class TerminalEmulator {
     /** Which queries are answered; see the class documentation. */
     public enum ReplyScope {
         BASIC, FULL,
-        /** Nothing but the colour-scheme report (see {@link #setColorScheme}). */
+        /** Colour-scheme ({@link #setColorScheme}) and OSC 10/11 ({@link #setOscColors}) only. */
         CLIENT
     }
 
@@ -177,6 +180,9 @@ public final class TerminalEmulator {
     private boolean synchronizedOutput;
     private boolean colorSchemeUpdates;
     private ColorScheme colorScheme;
+    /** {@code 0xRRGGBB} OSC 10/11 answers; null until {@link #setOscColors} (unanswered). */
+    private Integer oscForeground;
+    private Integer oscBackground;
     private MouseTracking mouseTracking = MouseTracking.NONE;
     private MouseEncoding mouseEncoding = MouseEncoding.DEFAULT;
     private final ArrayDeque<Integer> kittyFlags = new ArrayDeque<>();
@@ -257,6 +263,32 @@ public final class TerminalEmulator {
 
     private static byte[] colorSchemeReport(ColorScheme scheme) {
         return ("\u001b[?997;" + scheme.report + "n").getBytes(StandardCharsets.US_ASCII);
+    }
+
+    /**
+     * The theme's default foreground/background {@code 0xRRGGBB} that {@code OSC 10 ; ?} and
+     * {@code OSC 11 ; ?} are answered with, in every scope. Unset (the default) leaves them
+     * unanswered — only a client knows its theme, so the daemon never sets these, and the
+     * queries reach the client (see {@link QueryFilter}).
+     */
+    public void setOscColors(int foreground, int background) {
+        lock.lock();
+        try {
+            oscForeground = foreground & 0xFFFFFF;
+            oscBackground = background & 0xFFFFFF;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private static byte[] oscColorReport(int ps, int rgb) {
+        return ("\u001b]" + ps + ";rgb:" + hex16((rgb >> 16) & 0xFF) + "/" + hex16((rgb >> 8) & 0xFF)
+                + "/" + hex16(rgb & 0xFF) + "\u001b\\").getBytes(StandardCharsets.US_ASCII);
+    }
+
+    /** An 8-bit channel in xterm's 4-digit form ({@code 0xAB} → {@code "abab"}). */
+    private static String hex16(int value) {
+        return String.format("%04x", (value << 8) | value);
     }
 
     /** Sets the (single) listener; null removes it. */
@@ -1880,8 +1912,14 @@ public final class TerminalEmulator {
             String text = new String(b, i + 1, end - i - 1, StandardCharsets.UTF_8);
             setTitle(text.length() > MAX_TITLE_LENGTH ? text.substring(0, MAX_TITLE_LENGTH) : text);
         }
-        // 4, 7, 8, 10–12, 52, 104, 110–112, 133, …: parsed and ignored here (the session
-        // tracks OSC 7 through ModeTracker; nothing is answered).
+        if ((ps == 10 || ps == 11) && replySink != null && i < end) {
+            Integer color = ps == 10 ? oscForeground : oscBackground;
+            if (color != null && end - i == 2 && b[i + 1] == '?') {
+                pendingReplies.add(oscColorReport(ps, color));
+            }
+        }
+        // 4, 7, 8, 12, 52, 104, 110–112, 133, … and OSC 10/11 sets: parsed and ignored here
+        // (the session tracks OSC 7 through ModeTracker; only OSC 10/11 queries are answered).
     }
 
     private void setTitle(String newTitle) {

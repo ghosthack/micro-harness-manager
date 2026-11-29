@@ -18,8 +18,9 @@ import java.util.Map;
  * <p>Replies (DA1, DA2, DSR 5/6) go to {@link Replies#send(byte[])} — the session's PTY
  * writer queue — in the emulator's {@link TerminalEmulator.ReplyScope#BASIC basic} scope,
  * which answers exactly the queries {@link QueryFilter} strips from the client stream. The
- * colour-scheme report {@code CSI ?997;…n} is never produced (only a client knows its theme),
- * and XTWINOPS resize requests from the program ({@code CSI 8;h;w t}) are ignored. A
+ * colour-scheme report {@code CSI ?997;…n} and OSC 10/11 colour queries are never produced
+ * (only a client knows its theme); those queries pass through {@link QueryFilter} to clients.
+ * XTWINOPS resize requests from the program ({@code CSI 8;h;w t}) are ignored. A
  * {@link ModeTracker} sees every token too, for the OSC 7 / OSC 9;9 working directory.
  */
 public final class HeadlessTerminal implements AutoCloseable {
