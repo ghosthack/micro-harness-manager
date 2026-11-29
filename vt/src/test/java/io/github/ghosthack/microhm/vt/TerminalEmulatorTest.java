@@ -796,15 +796,43 @@ class TerminalEmulatorTest {
         }
 
         @Test
-        void clientScopeAnswersOnlyTheColourScheme() {
+        void clientScopeAnswersOnlyClientKnownQueries() {
             List<String> replies = new ArrayList<>();
             TerminalEmulator e = new TerminalEmulator(10, 3, 0);
             e.setReplies(b -> replies.add(new String(b, StandardCharsets.UTF_8)), TerminalEmulator.ReplyScope.CLIENT);
             e.setColorScheme(TerminalEmulator.ColorScheme.LIGHT);
+            e.setOscColors(0xE9EBEB, 0x000000);
             String all = C + "c" + C + ">c" + C + "5n" + C + "6n" + C + "?6n" + C + "?1$p" + C + ">q" + C + "?u"
-                    + E + "P+q544e" + E + "\\" + C + "?996n";
+                    + E + "P+q544e" + E + "\\" + C + "?996n" + E + "]10;?" + E + "\\" + E + "]11;?\u0007";
             e.feed(all.getBytes(StandardCharsets.UTF_8));
-            assertEquals(List.of(C + "?997;2n"), replies);
+            assertEquals(List.of(C + "?997;2n", E + "]10;rgb:e9e9/ebeb/ebeb" + E + "\\",
+                    E + "]11;rgb:0000/0000/0000" + E + "\\"), replies);
+        }
+
+        @Test
+        void oscColourQueriesAreNotAnsweredUntilColoursAreSet() {
+            Term t = term(10, 3);
+            t.feed(E + "]10;?\u0007" + E + "]11;?" + E + "\\");
+            assertTrue(t.replies.isEmpty());
+        }
+
+        @Test
+        void oscColourQueriesAreAnsweredOnceColoursAreSet() {
+            Term t = term(10, 3);
+            t.e.setOscColors(0xE9EBEB, 0x101010);
+            t.feed(E + "]10;?\u0007");
+            t.feed(E + "]11;?" + E + "\\");
+            assertEquals(List.of(E + "]10;rgb:e9e9/ebeb/ebeb" + E + "\\",
+                    E + "]11;rgb:1010/1010/1010" + E + "\\"), t.replies);
+        }
+
+        @Test
+        void oscColourSetsAndOtherQueriesAreIgnored() {
+            Term t = term(10, 3);
+            t.e.setOscColors(0xFFFFFF, 0x000000);
+            t.feed(E + "]10;red" + E + "\\" + E + "]11;#123456\u0007" + E + "]4;1;?" + E + "\\"
+                    + E + "]10" + E + "\\" + E + "]12;?" + E + "\\" + E + "]10;??" + E + "\\");
+            assertTrue(t.replies.isEmpty());
         }
 
         @Test

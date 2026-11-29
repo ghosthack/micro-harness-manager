@@ -25,9 +25,11 @@ package io.github.ghosthack.microhm.vt;
  *       injected after this filter.</li>
  *   <li>{@code CSI ? 996 n} — colour-scheme preference: <b>passed through</b>; only a
  *       client knows its theme, and the server never answers it.</li>
- *   <li>OSC 10/11 {@code ?}, DECRQM, XTVERSION, kitty keyboard, XTGETTCAP (which the server
- *       also answers "invalid", as before), everything else: passed through, so behaviour
- *       matches a direct attach.</li>
+ *   <li>OSC 10/11 {@code ?} — passed through; a client whose theme is set answers them
+ *       (see {@link TerminalEmulator#setOscColors}), the server itself never does.</li>
+ *   <li>DECRQM, XTVERSION, kitty keyboard, XTGETTCAP (which the server also answers
+ *       "invalid", as before), everything else: passed through, so behaviour matches a
+ *       direct attach.</li>
  * </ul>
  *
  * Keep this and the emulator's basic reply scope in lock-step (TerminalEmulatorTest checks

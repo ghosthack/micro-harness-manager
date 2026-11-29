@@ -103,6 +103,16 @@ class SessionTerminalTest {
         assertTrue(connection.awaitWritten("997;2n").endsWith("\u001b[?997;2n"));
     }
 
+    @Test
+    void oscColourQueriesAreAnsweredThroughTheConnection() throws Exception {
+        open();
+        connection.push("\u001b]10;?\u0007");
+        assertTrue(connection.awaitWritten("rgb:").endsWith("\u001b]10;rgb:e9e9/ebeb/ebeb\u001b\\"));
+        edtRun(() -> terminal.applyBackground(Color.WHITE, true));
+        connection.push("\u001b]11;?\u001b\\");
+        assertTrue(connection.awaitWritten("11;rgb").endsWith("\u001b]11;rgb:ffff/ffff/ffff\u001b\\"));
+    }
+
     /** A 10 MB burst must not starve the EDT: frames are coalesced and painting only waits
      * for one chunk's worth of emulation. */
     @Test

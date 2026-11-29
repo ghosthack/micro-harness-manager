@@ -202,6 +202,7 @@ public final class TerminalView extends JComponent implements TerminalListener {
         this.fonts = new TerminalFonts(fontFamily, fontSize, scale);
         emulator.setReplies(this::sendReply, TerminalEmulator.ReplyScope.CLIENT);
         emulator.setColorScheme(light ? TerminalEmulator.ColorScheme.LIGHT : TerminalEmulator.ColorScheme.DARK);
+        pushOscColors();
         emulator.setListener(this);
 
         frameTimer = new Timer(0, e -> frameDue());
@@ -301,6 +302,7 @@ public final class TerminalView extends JComponent implements TerminalListener {
     public void setTheme(Integer background, boolean light) {
         colors.setTheme(background, light);
         emulator.setColorScheme(light ? TerminalEmulator.ColorScheme.LIGHT : TerminalEmulator.ColorScheme.DARK);
+        pushOscColors();
         updateBackground();
         viewStamp++;
         repaint();
@@ -308,9 +310,15 @@ public final class TerminalView extends JComponent implements TerminalListener {
 
     public void setPalette(int[] palette) {
         colors.setPalette(palette);
+        pushOscColors();
         updateBackground();
         viewStamp++;
         repaint();
+    }
+
+    /** Reports the theme's default colours for OSC 10/11 queries (codex shades its logo by them). */
+    private void pushOscColors() {
+        emulator.setOscColors(colors.defaultForeground(), colors.defaultBackground());
     }
 
     public Color defaultBackground() {
