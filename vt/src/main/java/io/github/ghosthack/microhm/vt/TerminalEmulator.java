@@ -67,7 +67,7 @@ public final class TerminalEmulator {
     /** Which queries are answered; see the class documentation. */
     public enum ReplyScope {
         BASIC, FULL,
-        /** Nothing but the colour-scheme report (see {@link #setColorScheme}). */
+        /** Colour-scheme ({@link #setColorScheme}) and OSC 10/11 ({@link #setOscColors}) only. */
         CLIENT
     }
 
