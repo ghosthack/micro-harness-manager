@@ -53,6 +53,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.ToolTipManager;
 import javax.swing.UIManager;
+import javax.swing.border.Border;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
@@ -114,11 +115,6 @@ public final class MainWindow extends JFrame {
     /** The sidebar's starting width, and the width it reopens to after a collapse
      * unless the user dragged the divider somewhere else first. */
     private static final int SIDEBAR_WIDTH = 280;
-
-    /** Retains the sidebar's neutral one-pixel boundary while suppressing FlatLaf's
-     * wider blue focus ring and focused-border recoloring. */
-    private static final String SIDEBAR_NO_FOCUS_BORDER_STYLE =
-            "focusWidth: 0; focusedBorderColor: $Component.borderColor";
 
     /** Keep the session portion of the native window title useful without letting a
      * prompt-derived Codex preview crowd out the project and application names. */
@@ -1443,6 +1439,11 @@ public final class MainWindow extends JFrame {
         return null;
     }
 
+    /** The session list scroll pane's current border. EDT only. */
+    Border sidebarScrollBorderForTesting() {
+        return sidebarScrollPane.getBorder();
+    }
+
     /** The widget of {@code name}'s landed terminal, or null while it has none. EDT only. */
     Component terminalCardForTesting(String name) {
         SessionTerminal terminal = attached.get(name);
@@ -2616,9 +2617,8 @@ public final class MainWindow extends JFrame {
             toolbarMatchesSidebar = result.toolbarMatchesSidebar();
             sidebarSectionsMatchBackground = result.sidebarSectionsMatchBackground();
             terminalBackgroundOverride = result.backgroundOverride();
-            applySidebarBackground();
             sidebarFocusBorderHidden = result.sidebarFocusBorderHidden();
-            applySidebarFocusBorder();
+            applySidebarBackground();
             sidebarReticule = result.sidebarReticule();
             sidebarCellRenderer.setReticuleEnabled(sidebarReticule);
             sidebarFolderGroups = result.sidebarFolderGroups();
@@ -2720,6 +2720,8 @@ public final class MainWindow extends JFrame {
         harnessBudgetPanel.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 0, 1, edge),
                 BorderFactory.createEmptyBorder(0, 0, 3, 0)));
+        // The list's own boundary is theme-derived too, so it refreshes with the rest.
+        applySidebarFocusBorder();
         sidebarList.repaint();
         applyRightPaneBackground();
         applyToolbarBackground();
@@ -2815,8 +2817,37 @@ public final class MainWindow extends JFrame {
 
     /** Applies the sidebar-only focus treatment live without changing row selection paint. */
     private void applySidebarFocusBorder() {
-        sidebarScrollPane.putClientProperty(FlatClientProperties.STYLE,
-                sidebarFocusBorderHidden ? SIDEBAR_NO_FOCUS_BORDER_STYLE : null);
+        if (sidebarFocusBorderHidden) {
+            // A plain matte rather than FlatLaf's scroll border: the same neutral
+            // boundary, with no blue focus ring to suppress. The style property only
+            // styles FlatLaf borders, so it is cleared with the border it styled.
+            sidebarScrollPane.putClientProperty(FlatClientProperties.STYLE, null);
+            sidebarScrollPane.setBorder(
+                    sidebarScrollBorder(UIManager.getColor("Component.borderColor")));
+        } else {
+            sidebarScrollPane.setBorder(UIManager.getBorder("ScrollPane.border"));
+            sidebarScrollPane.putClientProperty(FlatClientProperties.STYLE, null);
+        }
+    }
+
+    /**
+     * The session list's neutral one-pixel boundary, minus its left edge. The sidebar
+     * sits flush against the window's left edge, where the platform composites the
+     * window's own one-pixel outline over the content; a border edge painted there
+     * stacks onto the outline and reads darker than the rest of the boundary. The
+     * empty outer border keeps the usual 1px insets on every side — the viewport and
+     * the surrounding dividers keep their geometry — while the matte starts its top
+     * and bottom edges one pixel in, leaving the window edge single-coated. The left
+     * edge stays omitted on every platform, not just where the outline composites:
+     * the surrounding sidebar sections draw no left edge anywhere, so one here would
+     * be a line only the list carries; where the window frame sits outside the
+     * content area the sidebar simply ends flush with the frame, matching its
+     * neighbors.
+     */
+    static Border sidebarScrollBorder(Color edge) {
+        return BorderFactory.createCompoundBorder(
+                BorderFactory.createEmptyBorder(0, 1, 0, 0),
+                BorderFactory.createMatteBorder(1, 0, 1, 1, edge));
     }
 
     // ------------------------------------------------------------------
