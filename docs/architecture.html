@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Microhm Architecture</title>
+<style>
+  :root {
+    --bg: #fbfaf7;
+    --panel: #ffffff;
+    --ink: #1f2328;
+    --muted: #5d646d;
+    --line: #d9d5cc;
+    --accent: #b5552a;
+    --accent-soft: #f6e7de;
+    --blue: #2f6db3;
+    --blue-soft: #e4eef9;
+    --green: #2e7d4f;
+    --green-soft: #e2f2e8;
+    --violet: #6b4fb3;
+    --violet-soft: #ece6f8;
+    --code-bg: #f1eee8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #16181b;
+      --panel: #1e2125;
+      --ink: #e8e6e1;
+      --muted: #9aa1a9;
+      --line: #383c42;
+      --accent: #e08a5e;
+      --accent-soft: #3a2a21;
+      --blue: #7fb0ea;
+      --blue-soft: #1f2c3b;
+      --green: #7fcf9d;
+      --green-soft: #1d3127;
+      --violet: #b39cf0;
+      --violet-soft: #2a2440;
+      --code-bg: #26292e;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #16181b; --panel: #1e2125; --ink: #e8e6e1; --muted: #9aa1a9; --line: #383c42;
+    --accent: #e08a5e; --accent-soft: #3a2a21; --blue: #7fb0ea; --blue-soft: #1f2c3b;
+    --green: #7fcf9d; --green-soft: #1d3127; --violet: #b39cf0; --violet-soft: #2a2440; --code-bg: #26292e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+  }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 16px 80px; }
+  h1 { font-size: 2rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+  h2 { font-size: 1.3rem; margin: 48px 0 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 8px; }
+  p, li { color: var(--ink); }
+  .lede { color: var(--muted); font-size: 1.05rem; max-width: 760px; }
+  code { font: 0.88em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--code-bg);
+         padding: 1px 5px; border-radius: 4px; }
+  nav { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 18px 0 8px; font-size: 0.92rem; }
+  nav a { color: var(--accent); text-decoration: none; }
+  nav a:hover { text-decoration: underline; }
+  .figure { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px;
+            overflow-x: auto; }
+  .figure svg { display: block; width: 100%; min-width: 760px; height: auto; }
+  .caption { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card h3 { margin-top: 0; }
+  .card p { margin: 6px 0 0; font-size: 0.94rem; }
+  .tag { display: inline-block; font-size: 0.75rem; padding: 1px 8px; border-radius: 999px; margin-right: 4px;
+         background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .tag.blue { background: var(--blue-soft); color: var(--blue); }
+  .tag.green { background: var(--green-soft); color: var(--green); }
+  .tag.violet { background: var(--violet-soft); color: var(--violet); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.93rem; background: var(--panel);
+          border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; }
+  tr:last-child td { border-bottom: none; }
+  .table-wrap { overflow-x: auto; }
+  ol.flow { padding-left: 22px; }
+  ol.flow li { margin: 4px 0; }
+  details { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; margin: 8px 0;
+            padding: 10px 14px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  details ul { margin: 8px 0 2px; padding-left: 20px; font-size: 0.93rem; }
+  details li { margin: 3px 0; }
+  .layers { display: grid; gap: 8px; }
+  .layer { border-radius: 10px; padding: 10px 14px; border: 1px solid var(--line); }
+  .layer b { margin-right: 8px; }
+  .layer span { color: var(--muted); font-size: 0.93rem; }
+  .l-app { background: var(--accent-soft); }
+  .l-mux { background: var(--blue-soft); }
+  .l-base { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .l-vt { background: var(--green-soft); }
+  .l-pty { background: var(--violet-soft); }
+  .theme-toggle { float: right; background: var(--panel); color: var(--ink); border: 1px solid var(--line);
+                  border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 0.85rem; cursor: pointer; }
+
+  /* diagram */
+  .d-box { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+  .d-front { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+  .d-daemon { fill: var(--blue-soft); stroke: var(--blue); stroke-width: 1.5; }
+  .d-proc { fill: var(--violet-soft); stroke: var(--violet); stroke-width: 1.5; }
+  .d-state { fill: var(--green-soft); stroke: var(--green); stroke-width: 1.5; }
+  .d-sub { fill: var(--panel); stroke: var(--line); stroke-width: 1; }
+  .d-title { fill: var(--ink); font: 600 14px -apple-system, "Segoe UI", sans-serif; }
+  .d-text { fill: var(--ink); font: 12.5px -apple-system, "Segoe UI", sans-serif; }
+  .d-small { fill: var(--muted); font: 11.5px -apple-system, "Segoe UI", sans-serif; }
+  .d-mono { fill: var(--ink); font: 11.5px ui-monospace, Menlo, Consolas, monospace; }
+  .d-edge { stroke: var(--muted); stroke-width: 1.6; fill: none; }
+  .d-edge.dashed { stroke-dasharray: 5 4; }
+  .d-label { fill: var(--muted); font: italic 11.5px -apple-system, "Segoe UI", sans-serif; }
+  .d-arrow { fill: var(--muted); }
+
+  @media (max-width: 600px) {
+    h1 { font-size: 1.6rem; }
+    .l-base { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <button class="theme-toggle" id="theme" type="button">Theme</button>
+  <h1>Microhm architecture</h1>
+  <p class="lede">
+    A desktop app for running coding agents and shells side by side. Sessions live in a separate
+    <b>session daemon</b>, so they outlive the window. The app, a small <b>background host</b>, a
+    <b>phone page</b> and the agents themselves (over <b>MCP</b>) all drive the same sessions through it.
+  </p>
+  <nav>
+    <a href="#big-picture">Big picture</a>
+    <a href="#processes">Processes</a>
+    <a href="#modules">Modules</a>
+    <a href="#flows">Key flows</a>
+    <a href="#protocol">Daemon protocol</a>
+    <a href="#state">State on disk</a>
+    <a href="#packages">Package map</a>
+  </nav>
+
+  <h2 id="big-picture">Big picture</h2>
+  <div class="figure">
+    <svg viewBox="0 0 1000 640" role="img" aria-labelledby="fig-title fig-desc">
+      <title id="fig-title">Microhm processes and how they connect</title>
+      <desc id="fig-desc">The phone browser and agents call into the app or background host, which talks to the
+        session daemon over a Unix socket; the daemon runs each harness in a pseudo-terminal. State lives in
+        ~/.micro-harness-manager.</desc>
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" class="d-arrow"/>
+        </marker>
+      </defs>
+
+      <!-- clients -->
+      <rect x="20" y="30" width="210" height="74" rx="10" class="d-box"/>
+      <text x="36" y="56" class="d-title">Phone browser</text>
+      <text x="36" y="76" class="d-small">Safari / any browser on the LAN</text>
+      <text x="36" y="93" class="d-small">or over a VPN (Tailscale)</text>
+
+      <rect x="20" y="160" width="210" height="74" rx="10" class="d-box"/>
+      <text x="36" y="186" class="d-title">Agent (MCP client)</text>
+      <text x="36" y="206" class="d-small">Claude Code, Codex, … running</text>
+      <text x="36" y="223" class="d-small">inside one of the sessions</text>
+
+      <!-- front end -->
+      <rect x="300" y="20" width="420" height="270" rx="12" class="d-front"/>
+      <text x="316" y="44" class="d-title">Microhm app</text>
+      <text x="420" y="44" class="d-small">— or the background host while the app is closed</text>
+
+      <rect x="316" y="60" width="190" height="46" rx="8" class="d-sub"/>
+      <text x="328" y="80" class="d-text">PhoneServer</text>
+      <text x="328" y="97" class="d-mono">:7393 HTTP + SSE</text>
+      <rect x="516" y="60" width="190" height="46" rx="8" class="d-sub"/>
+      <text x="528" y="80" class="d-text">McpServer</text>
+      <text x="528" y="97" class="d-mono">127.0.0.1 JSON-RPC</text>
+
+      <rect x="316" y="116" width="390" height="46" rx="8" class="d-sub"/>
+      <text x="328" y="136" class="d-text">SessionController · SessionLauncher · SessionRegistry</text>
+      <text x="328" y="153" class="d-small">list / read / send / keys / notify / spawn / kill</text>
+
+      <rect x="316" y="172" width="390" height="46" rx="8" class="d-sub"/>
+      <text x="328" y="192" class="d-text">MainWindow: sidebar · terminals · status poller</text>
+      <text x="328" y="209" class="d-small">app only (Swing + the vt emulator)</text>
+
+      <rect x="316" y="228" width="390" height="46" rx="8" class="d-sub"/>
+      <text x="328" y="248" class="d-text">StatusIcon (menu bar / tray)</text>
+      <text x="328" y="265" class="d-small">background host only</text>
+
+      <!-- state -->
+      <rect x="770" y="20" width="210" height="470" rx="12" class="d-state"/>
+      <text x="786" y="44" class="d-title">~/.micro-harness-manager</text>
+      <text x="786" y="72" class="d-mono">sessions.json</text>
+      <text x="786" y="88" class="d-small">registry of managed sessions</text>
+      <text x="786" y="114" class="d-mono">settings.properties</text>
+      <text x="786" y="140" class="d-mono">instance.lock</text>
+      <text x="786" y="156" class="d-small">one app or host per registry</text>
+      <text x="786" y="182" class="d-mono">mcp-host.pid / .stop</text>
+      <text x="786" y="198" class="d-small">who the host is; stop request</text>
+      <text x="786" y="224" class="d-mono">app.log, mcp-host.log</text>
+      <text x="786" y="250" class="d-mono">aot/</text>
+      <text x="786" y="266" class="d-small">startup cache</text>
+      <text x="786" y="400" class="d-mono">mux/server.sock</text>
+      <text x="786" y="416" class="d-mono">mux/server.lock</text>
+      <text x="786" y="432" class="d-mono">mux/server.log</text>
+      <text x="786" y="448" class="d-small">the daemon's home</text>
+
+      <!-- daemon -->
+      <rect x="300" y="350" width="420" height="140" rx="12" class="d-daemon"/>
+      <text x="316" y="374" class="d-title">Session daemon</text>
+      <text x="436" y="374" class="d-mono">microhm-mux serve --daemon</text>
+      <rect x="316" y="388" width="390" height="36" rx="8" class="d-sub"/>
+      <text x="328" y="411" class="d-text">SessionServer: Unix socket, a virtual thread per client</text>
+      <rect x="316" y="432" width="390" height="46" rx="8" class="d-sub"/>
+      <text x="328" y="452" class="d-text">PtySession × N</text>
+      <text x="328" y="469" class="d-small">PtyProcess + HeadlessTerminal (vt) + attached clients</text>
+
+      <!-- processes -->
+      <rect x="300" y="550" width="420" height="70" rx="12" class="d-proc"/>
+      <text x="316" y="574" class="d-title">Session processes</text>
+      <text x="316" y="594" class="d-text">login shell → Claude Code, Codex, Cursor, Grok,</text>
+      <text x="316" y="610" class="d-small">OpenCode, Pi, Muse — or just a shell</text>
+
+      <!-- edges -->
+      <path d="M230,67 L298,67" class="d-edge" marker-end="url(#arrow)"/>
+      <text x="36" y="124" class="d-label">→ HTTP + SSE, shared-secret cookie</text>
+      <path d="M230,197 L298,197" class="d-edge" marker-end="url(#arrow)"/>
+      <text x="36" y="254" class="d-label">→ MCP over HTTP, own token</text>
+
+      <path d="M510,290 L510,348" class="d-edge" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+      <text x="520" y="315" class="d-label">frames over the Unix socket:</text>
+      <text x="520" y="330" class="d-label">control · attach · watch</text>
+
+      <path d="M510,490 L510,548" class="d-edge" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+      <text x="520" y="524" class="d-label">pseudo-terminal (POSIX PTY / ConPTY)</text>
+
+      <path d="M720,150 L768,150" class="d-edge" marker-end="url(#arrow)"/>
+      <path d="M720,420 L768,420" class="d-edge" marker-end="url(#arrow)"/>
+
+      <path d="M300,585 C215,585 200,420 205,236" class="d-edge dashed" marker-end="url(#arrow)"/>
+      <text x="60" y="455" class="d-label">an agent is itself</text>
+      <text x="60" y="470" class="d-label">one of the sessions</text>
+    </svg>
+  </div>
+  <p class="caption">
+    Only one front end runs per registry, guarded by <code>instance.lock</code>: the app while it is open,
+    otherwise the background host. Both build the same <code>McpStack</code>, so agents and phones see no difference.
+  </p>
+
+  <h2 id="processes">Processes</h2>
+  <div class="cards">
+    <div class="card">
+      <h3><span class="tag">front end</span>Microhm app</h3>
+      <p>Swing window (<code>MicroHarnessManagerApp</code>, <code>MainWindow</code>). Sidebar of sessions with live
+        state badges and an attached terminal per session. Owns the registry and starts the MCP and phone servers
+        when they are on.</p>
+    </div>
+    <div class="card">
+      <h3><span class="tag blue">daemon</span>Session daemon</h3>
+      <p><code>microhm-mux serve --daemon</code>, started on demand by <code>ServerLauncher</code>. Hosts every
+        session in a PTY and keeps a headless emulator per session, so it can redraw a screen for any client that
+        attaches. Exits when its last session ends.</p>
+    </div>
+    <div class="card">
+      <h3><span class="tag">front end</span>Background host</h3>
+      <p><code>--mcp-host</code> (<code>McpHost</code>). Started as the app quits while sessions are live. Keeps
+        MCP and the phone page serving and shows the tray icon. The app stops it when it reopens.</p>
+    </div>
+    <div class="card">
+      <h3><span class="tag violet">sessions</span>Harness processes</h3>
+      <p>The user's login shell, which starts the agent CLI. One <code>HarnessPlugin</code> per agent knows how to
+        start, resume and quit it and how to read its state from the screen.</p>
+    </div>
+    <div class="card">
+      <h3><span class="tag green">client</span>Phone page</h3>
+      <p>Static page in <code>app/src/main/resources/web</code> served by <code>PhoneServer</code>. Lists,
+        watches, types into, starts, resumes and closes sessions. <code>PhoneMain</code> serves it on its own for
+        development.</p>
+    </div>
+    <div class="card">
+      <h3><span class="tag green">client</span>CLI</h3>
+      <p><code>microhm-mux</code> (the <code>mux/cli</code> package): one subcommand per daemon operation, plus
+        <code>attach</code> to use a session from a plain terminal.</p>
+    </div>
+  </div>
+
+  <h2 id="modules">Modules</h2>
+  <p>Four Maven modules. Each depends only on the ones below it.</p>
+  <div class="layers">
+    <div class="layer l-app"><b>app</b><span>Swing UI, harness plugins, state detection, registry, MCP server,
+      phone server, background host, usage panels.</span></div>
+    <div class="layer l-mux"><b>mux</b><span>The session daemon and its client: <code>protocol</code> (frames,
+      JSON ops), <code>server</code>, <code>session</code> (PtySession, probes), <code>client</code>,
+      <code>cli</code>.</span></div>
+    <div class="l-base">
+      <div class="layer l-vt"><b>vt</b><span>xterm-compatible emulator: tokenizer, screen buffers with scrollback,
+        serializer for redraws, Unicode widths.</span></div>
+      <div class="layer l-pty"><b>pty</b><span>Pseudo-terminals through Java's FFM API: POSIX
+        (<code>Posix</code>, <code>MasterFd</code>) and Windows ConPTY (<code>ConPty</code>, <code>Win32</code>).
+        No native libraries to ship.</span></div>
+    </div>
+  </div>
+  <p class="caption">A native macOS port in Swift lives in its own repo (microhm-appkit) and reuses the phone
+    page from this one.</p>
+
+  <h2 id="flows">Key flows</h2>
+
+  <h3>Opening a session</h3>
+  <ol class="flow">
+    <li><b>Open…</b> (or the MCP tool <code>spawn</code>, or the phone's New) reaches <code>SessionLauncher</code>.</li>
+    <li>The launcher names the session (<code>SessionNaming</code>), asks the harness plugin for its command and,
+      when MCP is on, injects the MCP endpoint and a per-session token (<code>McpEndpoint</code>).</li>
+    <li>The daemon gets <code>new</code>: it spawns the login shell in a PTY, which starts the agent in one step.</li>
+    <li>The launcher sets daemon-side labels (harness, project) and records a <code>SessionEntry</code> in
+      <code>sessions.json</code>.</li>
+    <li>The window attaches: an <code>attach</code> connection streams <code>DATA_OUT</code> into a
+      <code>TerminalView</code> over the vt emulator. Keys go back as <code>DATA_IN</code>.</li>
+  </ol>
+
+  <h3>Status badges (working / waiting / idle)</h3>
+  <ol class="flow">
+    <li><code>SessionStatusPoller</code> captures each live session's screen through the daemon.</li>
+    <li>A per-session <code>StateDetector</code> combines screen quiescence with the harness plugin's patterns
+      (prompts, spinners, approval menus) to pick one of three <code>SessionState</code> values.</li>
+    <li>MCP's <code>notify</code> and the phone page use the same detector through <code>SessionTracker</code>.</li>
+  </ol>
+
+  <h3>Quitting with sessions still running</h3>
+  <ol class="flow">
+    <li>A shutdown hook asks the daemon whether any registered session is live (bounded wait).</li>
+    <li>If yes and MCP, the phone page or the tray icon is on, <code>HostLauncher</code> starts
+      <code>--mcp-host</code>. The app exits and releases <code>instance.lock</code>.</li>
+    <li>The host takes the lock, writes <code>mcp-host.pid</code>, serves on the same ports and tokens and shows
+      its icon. On Linux it first checks for a tray in a throwaway <code>--tray-probe</code> process, so it can
+      stay headless.</li>
+    <li>It checks every 15 s and exits after two empty checks in a row.</li>
+    <li>When the app reopens, <code>HostOwner.stop</code> writes <code>mcp-host.stop</code> (and sends SIGTERM
+      except on Windows). The host exits cleanly and the app takes the lock.</li>
+  </ol>
+
+  <h3>An agent driving another session</h3>
+  <ol class="flow">
+    <li>The agent calls a tool on <code>McpServer</code> (<code>POST /mcp</code>, JSON-RPC, its own bearer token).</li>
+    <li><code>SessionController</code> maps it to daemon ops: <code>read</code> → <code>capture</code> (diffed
+      against the last read), <code>send</code>/<code>keys</code> → <code>input</code>/<code>send-keys</code>,
+      <code>notify</code> → <code>watch</code> events, <code>spawn</code>/<code>kill</code> → the launcher.</li>
+    <li>Replies can point at the harness's own transcript file, or at a plain-text session log in the agent's
+      project (<code>.microhm-sessions/</code>), for output that scrolled away.</li>
+  </ol>
+
+  <h3>A phone watching a session</h3>
+  <ol class="flow">
+    <li><code>/api/stream</code> keeps a server-sent-events stream open. <code>StyledScreen</code> replays the
+      daemon's styled capture into an emulator and sends coloured rows.</li>
+    <li>While a phone watches, the session is resized to the phone's size. The size goes back a minute after the
+      last phone leaves.</li>
+    <li>Attachments go to <code>/api/upload</code> (25 MB max, checked by the page first) and land in the
+      session's project under <code>.microhm/uploads</code>.</li>
+  </ol>
+
+  <h2 id="protocol">Daemon protocol</h2>
+  <p>One Unix-domain socket (<code>mux/server.sock</code>; Windows supports these too). Each frame is a
+    <code>u32</code> big-endian length, a <code>u8</code> type, then the payload.</p>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Frame</th><th>Code</th><th>Carries</th></tr>
+      <tr><td><code>REQUEST</code></td><td>1</td><td>JSON <code>{"op": …, "protocol": 1, …}</code></td></tr>
+      <tr><td><code>RESPONSE</code></td><td>2</td><td>JSON <code>{"ok": true, …}</code> or <code>{"ok": false, "error": …}</code></td></tr>
+      <tr><td><code>DATA_OUT</code></td><td>16</td><td>Terminal output to an attached client</td></tr>
+      <tr><td><code>DATA_IN</code></td><td>17</td><td>Keystrokes from an attached client</td></tr>
+      <tr><td><code>RESIZE</code></td><td>18</td><td>Columns and rows</td></tr>
+      <tr><td><code>DETACH</code></td><td>19</td><td>End of attachment (empty payload)</td></tr>
+    </table>
+  </div>
+  <p>A connection starts in control mode: any number of request/response pairs. <code>attach</code> or
+    <code>watch</code> switches it to a stream for the rest of its life.</p>
+  <p><b>Ops:</b> <code>ping</code> <code>list</code> <code>has</code> <code>new</code> <code>kill</code>
+    <code>send-keys</code> <code>input</code> <code>capture</code> <code>label</code> <code>wait</code>
+    <code>watch</code> <code>current-path</code> <code>attach</code> <code>shutdown</code>.
+    Watch events: <code>output</code>, <code>quiet</code>, <code>title</code>, <code>bell</code>, <code>exit</code>.</p>
+
+  <h2 id="state">State on disk</h2>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Path</th><th>Owner</th><th>What</th></tr>
+      <tr><td><code>sessions.json</code></td><td>app / host</td><td>Registry: session name → harness, project, resume id. Rewritten whole on each save.</td></tr>
+      <tr><td><code>settings.properties</code></td><td>app</td><td>MCP, phone, tray, shell, theme, font settings.</td></tr>
+      <tr><td><code>instance.lock</code></td><td>app / host</td><td>Single owner of the registry.</td></tr>
+      <tr><td><code>mcp-host.pid</code>, <code>mcp-host.stop</code></td><td>host / app</td><td>The host's pid and start time; the app's stop request.</td></tr>
+      <tr><td><code>mux/</code></td><td>daemon</td><td><code>server.sock</code>, <code>server.lock</code>, <code>server.log</code>.</td></tr>
+      <tr><td><code>aot/</code></td><td>app</td><td>JVM AOT startup cache, made after the first launch.</td></tr>
+      <tr><td><code>&lt;project&gt;/.microhm-sessions/</code></td><td>MCP</td><td>Opt-in plain-text logs of sessions an agent read.</td></tr>
+      <tr><td><code>&lt;project&gt;/.microhm/uploads/</code></td><td>phone</td><td>Files sent from the phone page, kept a week.</td></tr>
+    </table>
+  </div>
+
+  <h2 id="packages">Package map</h2>
+  <details open>
+    <summary>app — UI and integration</summary>
+    <ul>
+      <li><code>ui</code>: MainWindow, sidebar rendering, dialogs (Open, Settings, batch close, usage)</li>
+      <li><code>terminal</code>: TerminalView and SessionTerminal, key/mouse/paste encoders, fonts, colours, box drawing</li>
+      <li><code>harness</code>: one plugin per agent CLI plus StateDetector</li>
+      <li><code>state</code>, <code>status</code>: SessionState, screen captures, status poller, graceful close, transcript finders</li>
+      <li><code>registry</code>: SessionRegistry, SessionEntry, Reconciler (registry vs. daemon at startup)</li>
+      <li><code>session</code>: SessionLauncher, labels, shell choice, sessions-changed events</li>
+      <li><code>host</code>, <code>daemon</code>: the SessionHost seam and its daemon-backed implementation</li>
+      <li><code>control</code>: SessionController (the MCP tools), session logs, screen diffing</li>
+      <li><code>mcp</code>: McpServer (Streamable HTTP, JSON-RPC), McpService, tool definitions</li>
+      <li><code>mcphost</code>: background host, HostLauncher, HostOwner, InstanceLock, StatusIcon, McpStack</li>
+      <li><code>phone</code>: PhoneServer, PhoneBackend, StyledScreen, uploads, PhoneMain</li>
+      <li><code>usage</code>: provider plan-limit clients (Claude, Codex)</li>
+      <li><code>settings</code>, <code>perf</code>: AppSettings, appearance, AOT cache, startup and runtime stats</li>
+    </ul>
+  </details>
+  <details>
+    <summary>mux — session daemon and client</summary>
+    <ul>
+      <li><code>protocol</code>: Frame, FrameCodec, FrameType, Protocol (op and field names), Json</li>
+      <li><code>server</code>: SessionServer, ClientConnection, RequestDispatcher, AttachedClient, WatchStream, ServerHome/Lock, DaemonMode</li>
+      <li><code>session</code>: Session, PtySession, SessionManager, ShellCommand, cwd and foreground-process probes</li>
+      <li><code>client</code>: SessionServerClient, ServerConnection, ServerLauncher, SocketAttachedSession, SocketWatch, JvmOptions</li>
+      <li><code>cli</code>: Cli, Args, AttachCommand</li>
+    </ul>
+  </details>
+  <details>
+    <summary>vt — terminal emulator</summary>
+    <ul>
+      <li>TerminalEmulator, ScreenBuffer, Line, Style</li>
+      <li>VtTokenizer, VtToken, ModeTracker, QueryFilter, SgrNormalizer</li>
+      <li>HeadlessTerminal (the daemon's copy of a screen), ScreenSerializer (redraw for a new client)</li>
+      <li>CharWidth, WidthTable (generated from Unicode 17 data), KeyNames</li>
+    </ul>
+  </details>
+  <details>
+    <summary>pty — pseudo-terminals</summary>
+    <ul>
+      <li>PtyProcess, MasterFd, Posix, ControllingTerminal (macOS, Linux)</li>
+      <li>ConPty, Win32 (Windows 10 1809+)</li>
+    </ul>
+  </details>
+</main>
+<script>
+  (function () {
+    var root = document.documentElement;
+    try {
+      var saved = localStorage.getItem("arch-theme");
+      if (saved) root.setAttribute("data-theme", saved);
+    } catch (e) {}
+    document.getElementById("theme").addEventListener("click", function () {
+      var dark = root.getAttribute("data-theme") === "dark" ||
+        (!root.getAttribute("data-theme") && matchMedia("(prefers-color-scheme: dark)").matches);
+      var next = dark ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      try { localStorage.setItem("arch-theme", next); } catch (e) {}
+    });
+  })();
+</script>
+</body>
+</html>
